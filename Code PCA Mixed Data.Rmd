@@ -1,0 +1,174 @@
+---
+title: "PCA_Mixed_Data"
+author: "Axel keza-Marlene Dahoun-Auriol Djigbehossou"
+date: "`r Sys.Date()`"
+output:
+  pdf_document: default
+  html_document:
+    df_print: paged
+---
+
+
+### Loarding and reading the package
+
+```{r cars}
+#install.packages(PCAmixdata)
+library(PCAmixdata)
+data(wine)
+View(wine)
+```
+
+```{r}
+dim(wine)
+```
+
+
+```{r pressure, echo=FALSE}
+str(wine)
+```
+###Let's extract variables that we will use. We have to consider:1.Chemical Measurement Variables (Alcohol ,Acidity,Astringency,Phenolic),2.sensory evaluations (Fruity, Spice), 3.Potential Indirect Chemical Indicators (Aroma.intensity,Bitterness) , the soil and label
+
+
+```{r}
+library(dplyr)
+
+wine_subset <- wine %>%
+  select(Alcohol, Acidity, Astringency, Phenolic,Fruity, Spice,Aroma.intensity,Bitterness,Label,Soil)
+
+
+```
+
+
+```{r}
+dim(wine_subset)
+```
+
+
+### Descriptives statistics
+
+#Qualitatives variables
+```{r}
+questionr::freq(wine$Label , total = T)
+questionr::freq(wine$Soil, total = T)
+```
+
+- Quantitatives variables
+```{r}
+summary(wine_subset$Fruity)
+summary(wine_subset$Spice)
+summary(wine_subset$Phenolic)
+summary(wine_subset$Aroma.intensity)
+summary(wine_subset$Acidity)
+summary(wine_subset$Astringency)
+summary(wine_subset$Alcohol)
+summary(wine_subset$Bitterness)
+summary(wine_subset$Intensity)
+
+```
+```{r}
+Xnum <- wine_subset[, sapply(wine_subset, is.numeric)]  # Numerical variables
+Xcat <- wine_subset[, sapply(wine_subset, is.factor)]   # Categorical variables
+pcamix <- PCAmix(X.quanti=Xnum,X.quali=Xcat,rename.level=TRUE,graph=FALSE, ndim=2)
+```
+## PCAmix with automatic separation of variables
+Keys outputs
+"name" "description"
+"$eig" : eigenvalues of the principal components (PC) 
+"$ind" : results for the individuals (coord,contrib,cos2)
+"$quanti" : results for the quantitative variables (coord,contrib,cos2)
+"$levels" : results for the levels of the qualitative variables (coord,contrib,cos2)
+"$quali" : results for the qualitative variables (contrib,relative contrib)
+"$sqload" : squared loadings
+"$coef" : coef of the linear combinations defining the PC
+
+```{r}
+split <- splitmix(wine_subset)
+keyresults_pcamix <- PCAmix(X.quanti=split$X.quanti,
+                    X.quali=split$X.quali,
+                    rename.level=TRUE,
+                    graph=FALSE, ndim=2)
+
+```
+
+
+### Explained Variance by Principal Components
+```{r}
+keyresults_pcamix$eig #The first column shows eigenvalues, and the second shows explained variance.
+```
+The eigenvalues from the PCAmix analysis indicate the amount of variance explained by each principal component :
+
+    Dim 1: Eigenvalue = 4.16, explaining 32.05% of the total variance.
+
+    Dim 2: Eigenvalue = 2.2, explaining 16.94% of the total variance.
+    
+    Dim 3: Eigenvalue = 1.91, explaining 14.07% of the total variance.
+
+    Dim 4: Eigenvalue = 1.5, explaining 11.53% of the total variance.
+
+    Cumulative variance for the first two dimensions is 75.27%, which is sufficient to capture most of the dataset's structure.
+
+
+```{r}
+### Contribution of Variables to the Principal Axes
+# Contributions of numerical variables
+keyresults_pcamix$quanti$contrib
+# Contributions of categorical variables
+keyresults_pcamix$quali$contrib
+```
+Variable Contributions:
+
+  Dim1: Dominated by Astringency (73%), alcohol (69.28%),  aroma.intensity(63.89%) and Bitterness (52.68%).
+
+  Dim2: Dominated by soil (65.07%).
+
+```{r}
+# Visualize variable contributions
+plot(keyresults_pcamix, choice = "cor", main = "PCAMIX - Variables")
+```
+
+Graphic (Variables): Shows contributions of variables to the principal axes. Acidity and Fruity strongly contribute to Dim1, while Bitternes,Spice,Phenolic,Astringency,Alcohol,Aroma.Intensity dominates Dim2. 
+
+
+### Application of K-means clustering on the new individual coordinates.
+
+Objective: Cluster individuals based on their PCA coordinates.
+
+Method:
+
+  K-means is applied to the first two PCA dimensions (ind_coords).
+
+  3 clusters are identified (centers = 3).
+
+Graphic (Clusters):
+
+  Displays individuals colored by cluster on the PCA plane (Dim1 vs. Dim2).
+
+  Clusters are well-separated, indicating distinct groups based on the original variables.
+  
+```{r}
+### Application of K-means clustering on the new individual coordinates.
+
+set.seed(123)  # Set seed for reproducibility
+
+# Extract individual coordinates from PCA-Mix
+ind_coords <- keyresults_pcamix$ind$coord  
+
+# Check available dimensions
+print(paste("Number of dimensions available:", ncol(ind_coords)))
+
+# Use all available dimensions for clustering (or adjust if needed)
+kmeans_res <- kmeans(ind_coords[,1:2], centers = 3)
+# Add cluster labels to the dataset
+wine$cluster <- as.factor(kmeans_res$cluster)
+# Visualize clusters on first two dimensions
+plot(ind_coords[,1:2], col = wine$cluster, pch = 19,
+     xlab = "Dimension 1", ylab = "Dimension 2",
+     main = "K-means Clustering on PCA-Mix Coordinates")
+legend("topright", legend = levels(wine$cluster), 
+       col = 1:3, pch = 19)
+```
+  
+  
+## Conclusion
+
+The analysis successfully reduces dimensionality and identifies meaningful patterns in mixed data. The first two PCA dimensions explain most variance, and clustering reveals distinct groups. This approach is useful for exploratory analysis and segmentation in datasets with both numeric and categorical variables

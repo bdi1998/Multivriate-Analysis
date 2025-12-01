@@ -1,0 +1,168 @@
+---
+title: "Principal Component Analysis on mixed data"
+author: "Axel Keza"
+date: "2025-02-26"
+output:
+  word_document: default
+  pdf_document: default
+---
+
+### Loarding and reading the package
+
+```{r}
+#install.packages(PCAmixdata)
+library(PCAmixdata)
+data(gironde)
+housing <- gironde$housing
+head(housing)
+```
+
+
+```{r}
+str(housing)
+```
+
+- Number of variables:5
+ Quantitative variable:3
+  (density,primaryres,owners)
+ Qualitative variable:
+  houses : ("inf 90%" ; "sup 90%")
+  council :("inf 5%" ; "sup 5%") 
+
+### Descriptives statistics
+
+- Qualitatives variables
+```{r}
+questionr::freq(housing$houses, total = T)
+questionr::freq(housing$council, total = T)
+```
+
+
+- Quantitatives variables
+```{r}
+summary(housing$density)
+summary(housing$primaryres)
+summary(housing$owners)
+names(housing)
+```
+
+
+### Separation of quantitatives and qualitatives variables (manually)
+
+```{r}
+Xnum <- housing[, sapply(housing, is.numeric)]  # Numerical variables
+Xcat <- housing[, sapply(housing, is.factor)]   # Categorical variables
+pcamix <- PCAmix(X.quanti=Xnum,X.quali=Xcat,rename.level=TRUE,graph=FALSE, ndim=2)
+```
+
+## PCAmix with automatic separation of variables
+Keys outputs
+"name" "description"
+"$eig" : eigenvalues of the principal components (PC) 
+"$ind" : results for the individuals (coord,contrib,cos2)
+"$quanti" : results for the quantitative variables (coord,contrib,cos2)
+"$levels" : results for the levels of the qualitative variables (coord,contrib,cos2)
+"$quali" : results for the qualitative variables (contrib,relative contrib)
+"$sqload" : squared loadings
+"$coef" : coef of the linear combinations defining the PC
+
+```{r}
+split <- splitmix(housing)
+res_pcamix <- PCAmix(X.quanti=split$X.quanti,
+                    X.quali=split$X.quali,
+                    rename.level=TRUE,
+                    graph=FALSE, ndim=2)
+#res_pcamix
+```
+
+```{r}
+# Visualize individual scores
+#plot(res_pcamix, choice = "ind", main = "PCAMIX - Individuals")
+
+```
+
+### Explained Variance by Principal Components
+```{r}
+res_pcamix$eig #The first column shows eigenvalues, and the second shows explained variance.
+```
+
+The eigenvalues from the PCAmix analysis indicate the amount of variance explained by each principal component (PC):
+
+    Dim 1: Eigenvalue = 2.53, explaining 50.54% of the total variance.
+
+    Dim 2: Eigenvalue = 1.07, explaining 21.39% of the total variance.
+
+    Cumulative variance for the first two dimensions is 71.92%, which is sufficient to capture most of the dataset's structure.
+
+
+
+
+### Contribution of Variables to the Principal Axes
+```{r}
+# Contributions of numerical variables
+res_pcamix$quanti$contrib
+# Contributions of categorical variables
+res_pcamix$quali$contrib
+```
+Variable Contributions:
+
+  Dim1: Dominated by owners (73.65%), houses (68.23%), and council (61.23%).
+
+  Dim2: Dominated by primaryres (94.55%).
+
+```{r}
+
+# Visualize variable contributions
+plot(res_pcamix, choice = "cor", main = "PCAMIX - Variables")
+
+```
+Graphic (Variables): Shows contributions of variables to the principal axes. owners, houses, and council strongly contribute to Dim1, while primaryres dominates Dim2.
+
+
+### Application of K-means clustering on the new individual coordinates.
+
+Objective: Cluster individuals based on their PCA coordinates.
+
+Method:
+
+  K-means is applied to the first two PCA dimensions (ind_coords).
+
+  3 clusters are identified (centers = 3).
+
+Graphic (Clusters):
+
+  Displays individuals colored by cluster on the PCA plane (Dim1 vs. Dim2).
+
+  Clusters are well-separated, indicating distinct groups based on the original variables.
+  
+```{r}
+### Application of K-means clustering on the new individual coordinates.
+
+set.seed(123)  # Set seed for reproducibility
+
+# Extract individual coordinates from PCA-Mix
+ind_coords <- res_pcamix$ind$coord  
+
+# Check available dimensions
+print(paste("Number of dimensions available:", ncol(ind_coords)))
+
+# Use all available dimensions for clustering (or adjust if needed)
+kmeans_res <- kmeans(ind_coords[,1:2], centers = 3)
+# Add cluster labels to the dataset
+housing$cluster <- as.factor(kmeans_res$cluster)
+# Visualize clusters on first two dimensions
+plot(ind_coords[,1:2], col = housing$cluster, pch = 19,
+     xlab = "Dimension 1", ylab = "Dimension 2",
+     main = "K-means Clustering on PCA-Mix Coordinates")
+legend("topright", legend = levels(housing$cluster), 
+       col = 1:3, pch = 19)
+```
+
+
+
+        
+        
+
+## Conclusion
+
+The analysis successfully reduces dimensionality and identifies meaningful patterns in mixed data. The first two PCA dimensions explain most variance, and clustering reveals distinct groups. This approach is useful for exploratory analysis and segmentation in datasets with both numeric and categorical variables
